@@ -413,7 +413,8 @@ create_db_user() {
 
   output "Creating database user $db_user_name..."
 
-  mariadb -u root -e "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'; CREATE USER '$db_user_name'@'$db_host' IDENTIFIED BY '$db_user_password';"
+  # drop any stale user first so reinstalls never fail on leftovers
+  mariadb -u root -e "SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'; DROP USER IF EXISTS \`$db_user_name\`@'$db_host'; CREATE USER \`$db_user_name\`@'$db_host' IDENTIFIED BY '$db_user_password';"
   mariadb -u root -e "FLUSH PRIVILEGES;"
 
   output "Database user $db_user_name created"
