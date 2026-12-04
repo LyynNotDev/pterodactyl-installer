@@ -28,9 +28,9 @@ set -e -o pipefail
 #                                                                                    #
 ######################################################################################
 
-export GITHUB_SOURCE="v1.4.0"
-export SCRIPT_RELEASE="v1.4.0"
-export GITHUB_BASE_URL="https://raw.githubusercontent.com/pterodactyl-installer/pterodactyl-installer"
+export GITHUB_SOURCE="master"
+export SCRIPT_RELEASE="lyyncode-1.0"
+export GITHUB_BASE_URL="https://raw.githubusercontent.com/LyynNotDev/pterodactyl-installer"
 
 LOG_PATH="/var/log/pterodactyl-installer.log"
 
@@ -76,27 +76,13 @@ welcome ""
 done=false
 while [ "$done" == false ]; do
   options=(
-    "Install the panel"
-    "Install Wings"
-    "Install both [0] and [1] on the same machine (wings script runs after panel)"
-    $'Uninstall panel or wings\n'
-
-    "Install panel with canary version of the script (the versions that lives in master, may be broken!)"
-    "Install Wings with canary version of the script (the versions that lives in master, may be broken!)"
-    "Install both [4] and [5] on the same machine (wings script runs after panel)"
-    "Uninstall panel or wings with canary version of the script (the versions that lives in master, may be broken!)"
+    $'Install panel + Wings (auto node, auto-green, auto resource detection)\n'
+    $'Fix daemon port 8080 restricted by provider firewall (route via nginx 443)\n'
   )
 
   actions=(
-    "panel"
-    "wings"
     "panel;wings"
-    "uninstall"
-
-    "panel_canary"
-    "wings_canary"
-    "panel_canary;wings_canary"
-    "uninstall_canary"
+    "fix-port"
   )
 
   output "What would you like to do?"
@@ -115,8 +101,31 @@ while [ "$done" == false ]; do
     continue
   fi
   done=true
+
+  if [ "${actions[$action]}" == "fix-port" ]; then
+    update_lib_source
+    run_ui "fix-port" |& tee -a $LOG_PATH
+    continue
+  fi
+
   IFS=";" read -r i1 i2 <<<"${actions[$action]}"
   execute "$i1" "$i2"
+
+  # auto node provisioning: resource detection, node creation, auto-green,
+  # external daemon port check (and optional 443 routing fix)
+  output ""
+  output "* Auto node provisioning started..."
+  [ -f /tmp/lib.sh ] && source /tmp/lib.sh
+  curl -fsSL -o /tmp/auto-node.sh "$GITHUB_BASE_URL/$GITHUB_SOURCE/lib/auto-node.sh" \
+    || { error "Could not fetch auto-node script"; exit 1; }
+  # shellcheck source=lib/auto-node.sh
+  source /tmp/auto-node.sh
+
+  required_input FQDN_NODE "FQDN for the node daemon (e.g. nodes.example.com): " "FQDN cannot be empty"
+  auto_node_resource_report
+  auto_node_create
+  auto_node_wings_config
+  auto_node_port_check
 done
 
 # Remove lib.sh, so next time the script is run the, newest version is downloaded.
