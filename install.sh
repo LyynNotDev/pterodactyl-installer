@@ -77,12 +77,16 @@ done=false
 while [ "$done" == false ]; do
   options=(
     $'Install panel + Wings (auto node, auto-green, auto resource detection)\n'
+    $'Install panel only\n'
+    $'Install Wings only (auto node, auto-green, auto resource detection)\n'
     $'Fix daemon port 8080 restricted by provider firewall (route via nginx 443)\n'
     $'Uninstall panel + Wings (fully clean: services, files, database)\n'
   )
 
   actions=(
     "panel;wings"
+    "panel"
+    "wings"
     "fix-port"
     "uninstall"
   )
@@ -118,6 +122,12 @@ while [ "$done" == false ]; do
 
   IFS=";" read -r i1 i2 <<<"${actions[$action]}"
   execute "$i1" "$i2"
+
+  # wings-only and panel+wings get auto node provisioning; panel-only skips it
+  if [ "$i1" == "panel" ] && [ -z "$i2" ]; then
+    success "Panel-only installation completed."
+    continue
+  fi
 
   # auto node provisioning: resource detection, node creation, auto-green,
   # external daemon port check (and optional 443 routing fix)
