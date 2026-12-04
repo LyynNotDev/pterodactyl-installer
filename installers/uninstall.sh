@@ -124,88 +124,45 @@ rm_database() {
     warning "Skipping database removal."
     return 0
   fi
-  valid_db=$(mariadb -u root -N -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT IN ('information_schema', 'performance_schema', 'mysql', 'sys');")
-  if [[ -z "$valid_db" ]]; then
-    warning "No valid databases found."
-    return
-  fi
 
-  warning "Be careful! This database will be deleted!"
-  if grep -qxF panel <<<"$valid_db"; then
-    echo -n "* Database called panel has been detected. Is it the pterodactyl database? (y/N): "
-    read -r is_panel
-    if is_yes "$is_panel"; then
-      DATABASE=panel
-    else
-      print_list "$valid_db"
-    fi
+  # auto-detect the panel database + user from the panel .env — no need to remember names
+  DATABASE=""
+  DBUSER=""
+  if [ -f /var/www/pterodactyl/.env ]; then
+    DATABASE=$(grep -oP '^DB_DATABASE=\K.*' /var/www/pterodactyl/.env 2>/dev/null || true)
+    DBUSER=$(grep -oP '^DB_USERNAME=\K.*' /var/www/pterodactyl/.env 2>/dev/null || true)
+  fi
+  if [ -n "$DATABASE" ]; then
+    output "Detected panel database from .env: $DATABASE"
   else
-    print_list "$valid_db"
+    DATABASE="panel"
+    output "No .env found — assuming default database name: $DATABASE"
   fi
-
-  while [ -z "$DATABASE" ] || ! grep -qxF "$DATABASE" <<<"$valid_db"; do
-    echo -n "* Choose the panel database (to skip don't input anything): "
-    read -r database_input
-    if [[ -n "$database_input" ]]; then
-      if grep -qxF "$database_input" <<<"$valid_db"; then
-        DATABASE="$database_input"
-      else
-        warning "Invalid database name. Try again."
-      fi
-    else
-      break
-    fi
-  done
-
-  if [[ -n "$DATABASE" ]]; then
-    mariadb -u root -e "DROP DATABASE \`${DATABASE//\`/\`\`}\`;" 2>/dev/null || warning "Failed to drop database $DATABASE."
+  if [ -n "$DBUSER" ]; then
+    output "Detected panel database user from .env: $DBUSER"
   else
-    output "No database selected, skipping removal."
+    DBUSER="pterodactyl"
+    output "No .env found — assuming default database user: $DBUSER"
   fi
 
-  output "Removing database user..."
-  valid_users=$(mariadb -u root -N -e "SELECT user FROM mysql.user WHERE host = '127.0.0.1' AND user != 'root';")
-  if [[ -z "$valid_users" ]]; then
-    warning "No valid database users found."
-    return
+  warning "Be careful! Database '$DATABASE' and user '$DBUSER' will be deleted!"
+  echo -n "* Proceed? (y/N): "
+  read -r rm_confirm
+  if ! is_yes "$rm_confirm"; then
+    output "Skipped database removal."
+    return 0
   fi
 
-  warning "Be careful! This user will be deleted!"
-  if grep -qxF pterodactyl <<<"$valid_users"; then
-    echo -n "* User called pterodactyl has been detected. Is it the pterodactyl user? (y/N): "
-    read -r is_user
-    if is_yes "$is_user"; then
-      DB_USER=pterodactyl
-    else
-      print_list "$valid_users"
-    fi
-  else
-    print_list "$valid_users"
-  fi
+  mariadb -u root -e "DROP DATABASE IF EXISTS \`${DATABASE//\`/\`\}\`;" \
+    && success "Database '$DATABASE' removed." \
+    || warning "Failed to drop database $DATABASE."
 
-  while [ -z "$DB_USER" ] || ! grep -qxF "$DB_USER" <<<"$valid_users"; do
-    echo -n "* Choose the panel user (to skip don't input anything): "
-    read -r user_input
-    if [[ -n "$user_input" ]]; then
-      if grep -qxF "$user_input" <<<"$valid_users"; then
-        DB_USER=$user_input
-      else
-        warning "Invalid username. Try again."
-      fi
-    else
-      break
-    fi
-  done
-
-  if [[ -n "$DB_USER" ]]; then
-    valid_database_identifier "$DB_USER" || return 1
-    mariadb -u root -e "DROP USER '$DB_USER'@'127.0.0.1';" 2>/dev/null || warning "Failed to drop user $DB_USER."
-  else
-    output "No user selected, skipping removal."
-  fi
+  mariadb -u root -e "DROP USER IF EXISTS '${DBUSER//\'/\'\'}'@'127.0.0.1'; DROP USER IF EXISTS '${DBUSER//\'/\'\'}'@'localhost';" \
+    && success "Database user '$DBUSER' removed." \
+    || warning "Failed to drop database user $DBUSER (may not exist — fine)."
 
   mariadb -u root -e "FLUSH PRIVILEGES;" 2>/dev/null
-  success "Removed database and database user (if selected)."
+  success "Removed database and database user — clean for reinstall."
 }
 
 rm_certificates() {

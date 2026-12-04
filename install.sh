@@ -78,11 +78,13 @@ while [ "$done" == false ]; do
   options=(
     $'Install panel + Wings (auto node, auto-green, auto resource detection)\n'
     $'Fix daemon port 8080 restricted by provider firewall (route via nginx 443)\n'
+    $'Uninstall panel + Wings (fully clean: services, files, database)\n'
   )
 
   actions=(
     "panel;wings"
     "fix-port"
+    "uninstall"
   )
 
   output "What would you like to do?"
@@ -105,6 +107,12 @@ while [ "$done" == false ]; do
   if [ "${actions[$action]}" == "fix-port" ]; then
     update_lib_source
     run_ui "fix-port" |& tee -a $LOG_PATH
+    continue
+  fi
+
+  if [ "${actions[$action]}" == "uninstall" ]; then
+    update_lib_source
+    run_ui "uninstall" |& tee -a $LOG_PATH
     continue
   fi
 
