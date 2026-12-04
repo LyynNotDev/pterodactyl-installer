@@ -11,6 +11,7 @@ by Vilhelm Prytz and contributors (GPL-3.0). Not associated with the official Pt
 - **2-option menu only** — no canary/uninstall/phpMyAdmin noise:
   - `[0]` Install panel + Wings (auto node, auto-green, auto resource detection)
   - `[1]` Fix daemon port 8080 restricted by provider firewall (route via nginx 443)
+  - `[2]` Uninstall panel + Wings (fully clean: services, files, database)
 - **Auto VPS resource detection** — reads available RAM and storage, auto-sizes the node
   (reserves memory/disk for the panel and OS), and warns about low RAM or disk.
 - **Auto-green node** — after installation the node is created and wired into Wings
@@ -27,6 +28,10 @@ by Vilhelm Prytz and contributors (GPL-3.0). Not associated with the official Pt
   - result: daemon reachable, node **green**, console/file manager/websocket all work
 - **Admin account** — as upstream, the initial admin email, username, name and password
   are entered interactively during installation. Nothing is preseeded.
+- **Fully clean uninstall** — option `[2]` removes services, files, cron jobs, nginx
+  configs and the database. The panel database name and user are **auto-detected from
+  `/var/www/pterodactyl/.env`** (falls back to defaults), so you don't need to remember
+  them. Dropping both guarantees a reinstall works afterwards.
 
 ## Usage
 
