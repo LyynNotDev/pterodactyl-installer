@@ -54,7 +54,7 @@ use Illuminate\Support\Facades\DB;
 $name = getenv('AUTO_NODE_NAME');
 $fqdn = getenv('AUTO_NODE_FQDN');
 $ram = (int) getenv('AUTO_NODE_RAM');
-$disk = (int) getenv('AUTO_NODE_DISK');
+$disk = ((int) getenv('AUTO_NODE_DISK')) * 1024; // input is GB — panel expects MB
 
 $loc = Pterodactyl\Models\Location::where('short', 'loc1')->first();
 if (!$loc) {
@@ -119,6 +119,9 @@ print(d["uuid"], d["tid"], d["tok"])' > /tmp/auto-node-vars
     SSL_LINES="    enabled: false"
   fi
 
+# wings remote = the PANEL url (from .env APP_URL), not the node fqdn
+  PANEL_URL=$(grep -oP '^APP_URL=\K.*' /var/www/pterodactyl/.env 2>/dev/null || true)
+  [ -n "$PANEL_URL" ] || PANEL_URL="https://$FQDN_NODE"
   cat > "$WINGS_CFG" <<EOF
 debug: false
 uuid: $NODE_UUID
@@ -139,7 +142,7 @@ system:
     directory: /var/lib/pterodactyl/backups
   crash_detection:
     enabled: true
-remote: https://$FQDN_NODE
+remote: $PANEL_URL
 allowed_origins: []
 allow_cors_private_network: false
 auto_update:
