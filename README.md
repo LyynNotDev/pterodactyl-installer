@@ -8,10 +8,12 @@ by Vilhelm Prytz and contributors (GPL-3.0). Not associated with the official Pt
 
 ## What this fork changes
 
-- **2-option menu only** — no canary/uninstall/phpMyAdmin noise:
+- **Menu options** (English, no canary/phpMyAdmin noise):
   - `[0]` Install panel + Wings (auto node, auto-green, auto resource detection)
-  - `[1]` Fix daemon port 8080 restricted by provider firewall (route via nginx 443)
-  - `[2]` Uninstall panel + Wings (fully clean: services, files, database)
+  - `[1]` Install panel only
+  - `[2]` Install Wings only (auto node, auto-green, auto resource detection)
+  - `[3]` Fix daemon port 8080 restricted by provider firewall (route via nginx 443)
+  - `[4]` Uninstall panel + Wings (fully clean: services, files, database)
 - **Auto VPS resource detection** — reads available RAM and storage, auto-sizes the node
   (reserves memory/disk for the panel and OS), and warns about low RAM or disk.
 - **Auto-green node** — after installation the node is created and wired into Wings
