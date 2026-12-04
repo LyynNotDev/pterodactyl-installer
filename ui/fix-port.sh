@@ -33,6 +33,15 @@ if [ ! -f "/etc/letsencrypt/live/$NODE_FQDN/fullchain.pem" ]; then
     || { echo "* ERROR: certificate failed — check DNS A-record for $NODE_FQDN"; exit 1; }
 fi
 
+# match the wings API scheme (ssl enabled in /etc/pterodactyl/config.yml -> https)
+if grep -A1 '^  ssl:' /etc/pterodactyl/config.yml 2>/dev/null | grep -q 'enabled: true'; then
+  PROXY_SCHEME="https"
+  PROXY_SSL_VERIFY="    proxy_ssl_verify off;"
+else
+  PROXY_SCHEME="http"
+  PROXY_SSL_VERIFY=""
+fi
+
 # nginx 443 proxy -> wings on 127.0.0.1:8080
 cat > "/etc/nginx/sites-available/${NODE_FQDN}-proxy.conf" <<EOF
 server {
@@ -43,8 +52,8 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/$NODE_FQDN/privkey.pem;
 
     location / {
-        proxy_pass https://127.0.0.1:8080;
-        proxy_ssl_verify off;
+        proxy_pass $PROXY_SCHEME://127.0.0.1:8080;
+$PROXY_SSL_VERIFY
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
