@@ -443,7 +443,7 @@ create_db() {
 
   output "Creating database $db_name..."
 
-  mariadb -u root -e "CREATE DATABASE \`$db_name\`;"
+  mariadb -u root -e "DROP DATABASE IF EXISTS \`$db_name\`; CREATE DATABASE \`$db_name\`;"
   grant_all_privileges "$db_name" "$db_user_name" "$db_host"
 
   output "Database $db_name created"
