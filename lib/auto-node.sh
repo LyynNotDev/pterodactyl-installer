@@ -43,30 +43,39 @@ auto_node_create() {
 
   cd "$AUTO_NODE_DIR"
 
+  # the PHP snippet below intentionally mixes shell variables into a single-quoted string
+  # shellcheck disable=SC2016
   AUTO_NODE_JSON=$(php artisan tinker --execute '
 $loc = app(Pterodactyl\Services\Locations\LocationCreationService::class)->handle(["short"=>"loc1","long"=>"Primary location"]);
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+$existing = DB::table("nodes")->where("name",'"$node_name"')->first();
+if ($existing) { $node = $existing; $created = false; } else { $created = true; }
+if (!$existing) {
 $node = app(Pterodactyl\Services\Nodes\NodeCreationService::class)->handle([
   "name" => "'"$node_name"'",
   "description" => "Auto-provisioned by pterodactyl-installer (auto-green)",
   "location_id" => $loc->id,
-  "fqdn" => "'"${FQDN_NODE}"'",
+  "fqdn" => "'"$FQDN_NODE"'",
   "scheme" => "https",
-  "behind_proxy" => false,
-  "public" => true,
-  "maintenance_mode" => false,
-  "memory" => '"${NODE_RAM}"',
+  "behind_proxy" => 0,
+  "public" => 1,
+  "maintenance_mode" => 0,
+  "memory" => '"$NODE_RAM"',
   "memory_overallocate" => 0,
-  "disk" => '"${NODE_DISK}"',
+  "disk" => '"$NODE_DISK"',
   "disk_overallocate" => 0,
   "upload_size" => 100,
   "daemonListen" => 8080,
   "daemonSFTP" => 2022,
   "daemonBase" => "/var/lib/pterodactyl/volumes",
 ]);
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
+}
 $raw = DB::table("nodes")->where("id",$node->id)->first();
-echo json_encode(["id"=>$node->id,"uuid"=>$raw->uuid,"tid"=>$raw->daemon_token_id,"tok"=>Crypt::decryptString($raw->daemon_token)]);
+$tok = Crypt::decryptString($raw->daemon_token);
+// panel stores the token encrypted AND serialized (s:64:"...";) — unwrap it
+if (preg_match("/^s:\\d+:\"(.+)\";$/s", $tok, $m)) { $tok = $m[1]; }
+echo json_encode(["id"=>$node->id,"uuid"=>$raw->uuid,"tid"=>$raw->daemon_token_id,"tok"=>$tok,"created"=>$created?"1":"0"]);
 ' 2>/dev/null | tail -1)
 
   AUTO_NODE_ID=$(echo "$AUTO_NODE_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')

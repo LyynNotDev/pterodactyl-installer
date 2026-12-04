@@ -153,11 +153,14 @@ rm_database() {
     return 0
   fi
 
-  mariadb -u root -e "DROP DATABASE IF EXISTS \`${DATABASE//\`/\`\}\`;" \
+  # shellcheck disable=SC2015
+  mariadb -u root -e "DROP DATABASE IF EXISTS \`$DATABASE\`;" \
     && success "Database '$DATABASE' removed." \
     || warning "Failed to drop database $DATABASE."
 
-  mariadb -u root -e "DROP USER IF EXISTS '${DBUSER//\'/\'\'}'@'127.0.0.1'; DROP USER IF EXISTS '${DBUSER//\'/\'\'}'@'localhost';" \
+  # backticks quote the username safely — no quote-escaping needed
+  # shellcheck disable=SC2015
+  mariadb -u root -e "DROP USER IF EXISTS \`$DBUSER\`@'127.0.0.1'; DROP USER IF EXISTS \`$DBUSER\`@'localhost';" \
     && success "Database user '$DBUSER' removed." \
     || warning "Failed to drop database user $DBUSER (may not exist — fine)."
 
