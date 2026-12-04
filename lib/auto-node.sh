@@ -46,7 +46,8 @@ auto_node_create() {
   # the PHP snippet below intentionally mixes shell variables into a single-quoted string
   # shellcheck disable=SC2016
   AUTO_NODE_JSON=$(php artisan tinker --execute '
-$loc = app(Pterodactyl\Services\Locations\LocationCreationService::class)->handle(["short"=>"loc1","long"=>"Primary location"]);
+$loc = Pterodactyl\Models\Location::where("short","loc1")->first();
+if (!$loc) { $loc = app(Pterodactyl\Services\Locations\LocationCreationService::class)->handle(["short"=>"loc1","long"=>"Primary location"]); }
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 $existing = DB::table("nodes")->where("name",'"$node_name"')->first();
