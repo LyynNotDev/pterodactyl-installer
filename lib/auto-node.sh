@@ -43,41 +43,57 @@ auto_node_create() {
 
   cd "$AUTO_NODE_DIR"
 
-  # the PHP snippet below intentionally mixes shell variables into a single-quoted string
-  # shellcheck disable=SC2016
-  AUTO_NODE_JSON=$(php artisan tinker --execute '
-$loc = Pterodactyl\Models\Location::where("short","loc1")->first();
-if (!$loc) { $loc = app(Pterodactyl\Services\Locations\LocationCreationService::class)->handle(["short"=>"loc1","long"=>"Primary location"]); }
+  # write the provisioning PHP as a file — avoids shell/PsySH quoting issues entirely
+  export AUTO_NODE_NAME="$node_name" AUTO_NODE_FQDN="$FQDN_NODE"
+  export AUTO_NODE_RAM="$NODE_RAM" AUTO_NODE_DISK="$NODE_DISK"
+  cat > "$AUTO_NODE_DIR/provision.php" <<'PHPEOF'
+<?php
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-$existing = DB::table("nodes")->where("name",'"$node_name"')->first();
-if ($existing) { $node = $existing; $created = false; } else { $created = true; }
-if (!$existing) {
-$node = app(Pterodactyl\Services\Nodes\NodeCreationService::class)->handle([
-  "name" => "'"$node_name"'",
-  "description" => "Auto-provisioned by pterodactyl-installer (auto-green)",
-  "location_id" => $loc->id,
-  "fqdn" => "'"$FQDN_NODE"'",
-  "scheme" => "https",
-  "behind_proxy" => 0,
-  "public" => 1,
-  "maintenance_mode" => 0,
-  "memory" => '"$NODE_RAM"',
-  "memory_overallocate" => 0,
-  "disk" => '"$NODE_DISK"',
-  "disk_overallocate" => 0,
-  "upload_size" => 100,
-  "daemonListen" => 8080,
-  "daemonSFTP" => 2022,
-  "daemonBase" => "/var/lib/pterodactyl/volumes",
-]);
+
+$name = getenv('AUTO_NODE_NAME');
+$fqdn = getenv('AUTO_NODE_FQDN');
+$ram = (int) getenv('AUTO_NODE_RAM');
+$disk = (int) getenv('AUTO_NODE_DISK');
+
+$loc = Pterodactyl\Models\Location::where('short', 'loc1')->first();
+if (!$loc) {
+    $loc = app(Pterodactyl\Services\Locations\LocationCreationService::class)->handle(['short' => 'loc1', 'long' => 'Primary location']);
 }
-$raw = DB::table("nodes")->where("id",$node->id)->first();
+
+$node = DB::table('nodes')->where('name', $name)->first();
+$created = false;
+if (!$node) {
+    $created = true;
+    app(Pterodactyl\Services\Nodes\NodeCreationService::class)->handle([
+        'name' => $name,
+        'description' => 'Auto-provisioned by pterodactyl-installer (auto-green)',
+        'location_id' => $loc->id,
+        'fqdn' => $fqdn,
+        'scheme' => 'https',
+        'behind_proxy' => 0,
+        'public' => 1,
+        'maintenance_mode' => 0,
+        'memory' => $ram,
+        'memory_overallocate' => 0,
+        'disk' => $disk,
+        'disk_overallocate' => 0,
+        'upload_size' => 100,
+        'daemonListen' => 8080,
+        'daemonSFTP' => 2022,
+        'daemonBase' => '/var/lib/pterodactyl/volumes',
+    ]);
+    $node = DB::table('nodes')->where('name', $name)->first();
+}
+
+$raw = DB::table('nodes')->where('id', $node->id)->first();
 $tok = Crypt::decryptString($raw->daemon_token);
 // panel stores the token encrypted AND serialized (s:64:"...";) — unwrap it
-if (preg_match("/^s:\\d+:\"(.+)\";$/s", $tok, $m)) { $tok = $m[1]; }
-echo json_encode(["id"=>$node->id,"uuid"=>$raw->uuid,"tid"=>$raw->daemon_token_id,"tok"=>$tok,"created"=>$created?"1":"0"]);
-' 2>/dev/null | tail -1)
+if (preg_match('/^s:\d+:"(.+)";$/s', $tok, $m)) { $tok = $m[1]; }
+echo json_encode(['id' => $node->id, 'uuid' => $raw->uuid, 'tid' => $raw->daemon_token_id, 'tok' => $tok, 'created' => $created ? '1' : '0']);
+PHPEOF
+
+  AUTO_NODE_JSON=$(php artisan tinker --execute 'require "/var/www/pterodactyl/provision.php";' 2>/dev/null | tail -1)
 
   AUTO_NODE_ID=$(echo "$AUTO_NODE_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
   [ -n "$AUTO_NODE_ID" ] || { error "Node creation failed — see /var/log/pterodactyl-installer.log"; exit 1; }
